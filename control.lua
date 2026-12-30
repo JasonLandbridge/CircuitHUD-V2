@@ -140,6 +140,13 @@ local function register_events()
 		end,
 		entity_filter)
 
+	-- The dead entity is gone, but its settings remain until on_object_destroyed.
+	Event.register(defines.events.on_post_entity_died, function(event)
+		if event.unit_number and combinator.is_hud_combinator(event.ghost) then
+			combinator.apply_settings(event.ghost, combinator.get_stored_settings(event.unit_number))
+		end
+	end)
+
 	-- Compakt destroys packed entities and editor surfaces without mining events.
 	Event.register(defines.events.on_object_destroyed, function(event)
 		local data = combinator.get_hud_combinator(event.useful_id)

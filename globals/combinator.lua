@@ -6,8 +6,8 @@ local compaktcircuit = require("lib.compaktcircuit")
 local compaktcircuit_enabled = compaktcircuit.is_enabled(script.active_mods)
 local combinator = {}
 
-local function default_combinator_name(entity)
-	return "HUD Combinator #" .. entity.unit_number
+local function default_combinator_name(unit_number)
+	return "HUD Combinator #" .. unit_number
 end
 
 function combinator.is_hud_combinator(entity)
@@ -24,10 +24,14 @@ function combinator.get_settings(entity)
 		return tags and table.deepcopy(tags[const.COMBINATOR_SETTINGS_TAG])
 	end
 
-	local data = combinator.get_hud_combinator(entity.unit_number)
+	return combinator.get_stored_settings(entity.unit_number)
+end
+
+function combinator.get_stored_settings(unit_number)
+	local data = combinator.get_hud_combinator(unit_number)
 	if not data then return end
 	return {
-		name = data.name ~= default_combinator_name(entity) and data.name or nil,
+		name = data.name ~= default_combinator_name(unit_number) and data.name or nil,
 		filters = table.deepcopy(data.filters),
 		should_filter = data.should_filter,
 		priority = data.priority,
@@ -85,7 +89,7 @@ function combinator.apply_settings(entity, settings)
 	else
 		local data = combinator.get_hud_combinator(entity.unit_number)
 		if not data then return false end
-		data.name = settings.name or default_combinator_name(entity)
+		data.name = settings.name or default_combinator_name(entity.unit_number)
 		data.temp_name = data.name
 		data.filters = filters
 		data.should_filter = settings.should_filter
@@ -102,7 +106,7 @@ function combinator.add_hud_combinator_ref(hud_combinator)
 
 		-- if revive, entity already exists...
 	storage.hud_combinators[hud_combinator.unit_number] = storage.hud_combinators[hud_combinator.unit_number] or {
-		name = default_combinator_name(hud_combinator),
+		name = default_combinator_name(hud_combinator.unit_number),
 		temp_name = "",
 		filters = {},
 		should_filter = false,
