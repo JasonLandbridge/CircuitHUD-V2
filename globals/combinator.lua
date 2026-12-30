@@ -6,8 +6,8 @@ local compaktcircuit = require("lib.compaktcircuit")
 local compaktcircuit_enabled = compaktcircuit.is_enabled(script.active_mods)
 local combinator = {}
 
-local function default_combinator_name(entity)
-	return "HUD Combinator #" .. entity.unit_number
+local function default_combinator_name(unit_number)
+	return "HUD Combinator #" .. unit_number
 end
 
 function combinator.is_hud_combinator(entity)
@@ -20,17 +20,52 @@ end
 function combinator.get_settings(entity)
 	if not combinator.is_hud_combinator(entity) then return end
 	if entity.type == "entity-ghost" then
-		return table.deepcopy(entity.tags[const.COMBINATOR_SETTINGS_TAG])
+		local tags = entity.tags
+		return tags and table.deepcopy(tags[const.COMBINATOR_SETTINGS_TAG])
 	end
 
-	local data = combinator.get_hud_combinator(entity.unit_number)
+	return combinator.get_stored_settings(entity.unit_number)
+end
+
+function combinator.get_stored_settings(unit_number)
+	local data = combinator.get_hud_combinator(unit_number)
 	if not data then return end
 	return {
-		name = data.name ~= default_combinator_name(entity) and data.name or nil,
+		name = data.name ~= default_combinator_name(unit_number) and data.name or nil,
 		filters = table.deepcopy(data.filters),
 		should_filter = data.should_filter,
 		priority = data.priority,
 	}
+end
+
+local signal_prototypes = {
+	item = "item",
+	fluid = "fluid",
+	virtual = "virtual_signal",
+	entity = "entity",
+	recipe = "recipe",
+	["space-location"] = "space_location",
+	["asteroid-chunk"] = "asteroid_chunk",
+	quality = "quality",
+}
+
+local function valid_filter(signal)
+	if type(signal) ~= "table" or type(signal.name) ~= "string" then return false end
+	local category = signal.type == nil and "item" or signal_prototypes[signal.type]
+	if not category or not prototypes[category][signal.name] then return false end
+	return signal.quality == nil or (type(signal.quality) == "string" and prototypes.quality[signal.quality] ~= nil)
+end
+
+local function copy_valid_filters(source)
+	-- Blueprint tags turn numeric table keys into strings. Restore the GUI's 50 slots.
+	local filters = {}
+	for index = 1, 50 do
+		local signal = source[index] or source[tostring(index)]
+		if valid_filter(signal) then
+			filters[index] = table.deepcopy(signal)
+		end
+	end
+	return filters
 end
 
 function combinator.apply_settings(entity, settings)
@@ -41,17 +76,9 @@ function combinator.apply_settings(entity, settings)
 		or type(settings.priority) ~= "number"
 		or not (settings.priority >= -100 and settings.priority <= 100) then return false end
 
-	-- Blueprint tags turn numeric table keys into strings. Restore the GUI's 50 slots.
-	local filters = {}
-	for index = 1, 50 do
-		local signal = settings.filters[index] or settings.filters[tostring(index)]
-		if type(signal) == "table" then
-			filters[index] = table.deepcopy(signal)
-		end
-	end
-
+	local filters = copy_valid_filters(settings.filters)
 	if entity.type == "entity-ghost" then
-		local tags = entity.tags
+		local tags = entity.tags or {}
 		tags[const.COMBINATOR_SETTINGS_TAG] = {
 			name = settings.name,
 			filters = filters,
@@ -62,8 +89,7 @@ function combinator.apply_settings(entity, settings)
 	else
 		local data = combinator.get_hud_combinator(entity.unit_number)
 		if not data then return false end
-		data.name = settings.name or default_combinator_name(entity)
-		data.temp_name = data.name
+		data.name = settings.name or default_combinator_name(entity.unit_number)
 		data.filters = filters
 		data.should_filter = settings.should_filter
 		data.priority = settings.priority
@@ -79,8 +105,7 @@ function combinator.add_hud_combinator_ref(hud_combinator)
 
 		-- if revive, entity already exists...
 	storage.hud_combinators[hud_combinator.unit_number] = storage.hud_combinators[hud_combinator.unit_number] or {
-		name = default_combinator_name(hud_combinator),
-		temp_name = "",
+		name = default_combinator_name(hud_combinator.unit_number),
 		filters = {},
 		should_filter = false,
 		unit_number = hud_combinator.unit_number,
@@ -102,9 +127,9 @@ function combinator.register_combinator(entity, tags)
 	combinator.add_hud_combinator_ref(entity)
 	if tags then combinator.apply_settings(entity, tags[const.COMBINATOR_SETTINGS_TAG]) end
 
-	for k, player in pairs(game.players) do
-		-- Uncollapse the HUD when a new combinator is registered
-		if player_settings.get_uncollapse_hud_on_register_combinator_setting(player.index) then
+	for _, player in pairs(game.players) do
+		if combinator.is_visible_to_player(entity, player)
+			and player_settings.get_uncollapse_hud_on_register_combinator_setting(player.index) then
 			event_handler.gui_hud_collapse_switch(player.index, false)
 		end
 	end
@@ -135,14 +160,6 @@ function combinator.get_hud_combinator_name(unit_number)
 	return nil
 end
 
-function combinator.get_hud_combinator_temp_name(unit_number)
-	local hud_combinator = combinator.get_hud_combinator(unit_number)
-	if hud_combinator then
-		return hud_combinator["temp_name"]
-	end
-	return nil
-end
-
 function combinator.get_hud_combinator_filters(unit_number)
 	local hud_combinator = combinator.get_hud_combinator(unit_number)
 	if hud_combinator then
@@ -167,13 +184,12 @@ function combinator.get_hud_combinator_priority(unit_number)
 end
 
 function combinator.is_visible_to_player(entity, player)
-	return entity and entity.valid
+	return entity and entity.valid and player and entity.force == player.force
 		and (not compaktcircuit_enabled or compaktcircuit.is_visible(entity, player))
 end
 
 function combinator.get_hud_combinators(player_index)
-	if not compaktcircuit_enabled then return storage.hud_combinators end
-	local player = player_index and game.get_player(player_index)
+	local player = game.get_player(player_index)
 	local result = {}
 	for unit_number, data in pairs(storage.hud_combinators) do
 		if combinator.is_visible_to_player(data.entity, player) then
@@ -184,7 +200,11 @@ function combinator.get_hud_combinators(player_index)
 end
 
 function combinator.has_hud_combinators(player_index)
-	return table_size(combinator.get_hud_combinators(player_index)) > 0
+	local player = game.get_player(player_index)
+	for _, data in pairs(storage.hud_combinators) do
+		if combinator.is_visible_to_player(data.entity, player) then return true end
+	end
+	return false
 end
 
 --#endregion
@@ -195,13 +215,6 @@ function combinator.set_hud_combinator_name(unit_number, name)
 	local hud_combinator = combinator.get_hud_combinator(unit_number)
 	if hud_combinator then
 		hud_combinator["name"] = name
-	end
-end
-
-function combinator.set_hud_combinator_temp_name(unit_number, name)
-	local hud_combinator = combinator.get_hud_combinator(unit_number)
-	if hud_combinator then
-		hud_combinator["temp_name"] = name
 	end
 end
 
@@ -234,6 +247,8 @@ function combinator.check_combinator_registrations()
 		if (not meta_entity.entity) or (not meta_entity.entity.valid) then
 			remove_hud_combinator_ref(key)
 		else
+			-- A mod change can remove signals or qualities used by an existing HUD.
+			meta_entity.filters = copy_valid_filters(meta_entity.filters or {})
 			meta_entity.destruction_registration = script.register_on_object_destroyed(meta_entity.entity)
 		end
 	end

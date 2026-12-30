@@ -108,3 +108,8 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://www.toptal.com/developers/gitignore/api/lua,visualstudiocode,windows,macos
+
+# Local development notes and regression tests
+/.agents/
+/.tests/
+/AGENTS.md

@@ -40,19 +40,20 @@ end
 --#region Event Registrations
 local function register_events()
 
+	local function refresh_player(player_index)
+		-- A script can transfer the first or last visible combinator to another force.
+		gui_hud.should_hud_root_exist(player_index)
+		local window = gui_combinator.get_combinator_gui(player_index)
+		if window and window.tags.unit_number then
+			gui_combinator.update_signals(player_index, window.tags.unit_number)
+		end
+	end
+
 	--#region On Nth Tick
 	Event.on_nth_tick(1, function(event)
-		-- go through each player and update their HUD based on the HUD Refresh rate
-		for _, player in pairs(game.players) do
+		for _, player in pairs(game.connected_players) do
 			if event.tick % player_settings.get_hud_refresh_rate_setting(player.index) == 0 then
-				gui_hud.update(player.index)
-				local combinator_gui = gui_combinator.get_combinator_gui(player.index)
-				if combinator_gui then
-					local unit_number = combinator_gui.tags['unit_number']
-					if unit_number then
-						gui_combinator.update_signals(player.index, unit_number)
-					end
-				end
+				refresh_player(player.index)
 			end
 		end
 	end)
@@ -67,12 +68,23 @@ local function register_events()
 		common.debug_log(event.player_index, 'Circuit HUD created for player ' .. player.name)
 	end)
 
+	Event.register(defines.events.on_player_joined_game, function(event)
+		refresh_player(event.player_index)
+	end)
+
 	--#endregion
 	--#region On Player Removed
 
 	Event.register(defines.events.on_player_removed, function(event)
 		player_data.remove_player_global(event.player_index)
 	end)
+
+	Event.register(defines.events.on_player_changed_force, function(event)
+		gui_combinator.destroy_all(event.player_index)
+		gui_hud.should_hud_root_exist(event.player_index)
+	end)
+
+	Event.register(defines.events.on_forces_merged, gui_hud.check_all_player_hud_visibility)
 
 	--#endregion
 	--#region On Runtime Mod Setting Changed
@@ -131,6 +143,13 @@ local function register_events()
 			set_combinator_registration(event.entity, false)
 		end,
 		entity_filter)
+
+	-- The dead entity is gone, but its settings remain until on_object_destroyed.
+	Event.register(defines.events.on_post_entity_died, function(event)
+		if event.unit_number and combinator.is_hud_combinator(event.ghost) then
+			combinator.apply_settings(event.ghost, combinator.get_stored_settings(event.unit_number))
+		end
+	end)
 
 	-- Compakt destroys packed entities and editor surfaces without mining events.
 	Event.register(defines.events.on_object_destroyed, function(event)

@@ -104,7 +104,6 @@ const.GUI_ACTIONS = {
 	toggle = "TOGGLE",
 	toggle_search_bar = "TOGGLE_SEARCH_BAR",
 	close = "CLOSE",
-	name_change = "NAME_CHANGED",
 	search_bar_change = "SEARCH_BAR_CHANGED",
 	open_settings = "OPEN_SETTINGS",
 	update_settings = "UPDATE_SETTING",

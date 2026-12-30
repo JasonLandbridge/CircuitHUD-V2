@@ -1,5 +1,8 @@
 on:
-    workflow_dispatch: 
+    workflow_dispatch:
+
+permissions:
+    contents: read
 
 jobs:
     publish-mod:
@@ -8,6 +11,8 @@ jobs:
         steps:
             - name: Checkout Repository
               uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
 
             - name: Set up Node.js
               uses: actions/setup-node@v3
@@ -19,10 +24,17 @@ jobs:
               with:
                   action: validate
 
-            - name: Create zip
-              uses: TheBrutalX/Factorio-mod-uploader-action@v1
-              with:
-                  action: compress
+            - name: Create and check release archive
+              shell: bash
+              run: |
+                  zip_file="$RUNNER_TEMP/${MOD_NAME}_${MOD_VERSION}.zip"
+                  git archive --format=zip --prefix="$MOD_NAME/" -o "$zip_file" HEAD
+                  unzip -tq "$zip_file"
+                  if unzip -Z1 "$zip_file" | grep -Ei '(^|/)(\.|AGENTS\.md$)|\.(psd|zip)$'; then
+                      echo "::error::Unexpected development files in release archive"
+                      exit 1
+                  fi
+                  echo "ZIP_FILE=$zip_file" >> "$GITHUB_ENV"
 
             - name: Upload Mod
               uses: TheBrutalX/Factorio-mod-uploader-action@v1

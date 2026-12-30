@@ -1,4 +1,21 @@
 ---------------------------------------------------------------------------------------------------
+Version: 3.2.0
+Date: 2026-12-29
+  Features:
+    - Support Compact Circuits (Redux) with the existing experimental startup setting. Update Circuit HUD before switching to Redux to preserve packed HUD combinators and their settings.
+  Bugfixes:
+    - Fix a crash when blueprinting HUD combinator ghosts without tags or copying settings to or from them.
+    - Fix a crash when entering special characters such as "[" in the HUD search box.
+    - Fix a crash when opening a HUD combinator with filters for signals or qualities missing from the current game. Only invalid filter slots are cleared.
+    - Fix players being able to see signals from other forces' HUD combinators and change their settings.
+    - Preserve the name, priority and filter settings when rebuilding a destroyed HUD combinator from its ghost.
+    - Match filters by signal type, name and quality in both individual and merged HUDs. The hide signal now also works with an empty filter.
+    - Keep unconfirmed names separate when several players edit the same HUD combinator.
+    - Keep HUD buttons responsive at fast refresh rates by updating signals in place. Skip periodic HUD updates for disconnected players.
+    - Shorten long HUD titles and combinator names with "..." so the buttons and drag handles stay accessible.
+    - Exclude Git metadata, editor settings and source artwork from the release ZIP.
+    - Avoid rebuilding HUD rows on every refresh while a circuit signal hides them.
+---------------------------------------------------------------------------------------------------
 Version: 3.1.0
 Date: 2026-10-12
   Features:
