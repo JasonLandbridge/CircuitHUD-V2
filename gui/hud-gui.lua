@@ -294,7 +294,10 @@ function gui_hud.render_combinator(parent, player_index, member)
 
     local filters = hud_groups.filter_set(member)
     local result = gui_hud.render_signals(member, content, player_settings.get_hud_columns_setting(player_index), filters)
-    if result.hide_signal_detected then return end
+    -- Keep the row in display order so arrange_rows can reuse it when the signal clears.
+    local visible = not result.hide_signal_detected
+    if row.visible ~= visible then row.visible = visible end
+    if not visible then return row end
 
     local message
     if filters and not next(filters) then
