@@ -20,7 +20,8 @@ end
 function combinator.get_settings(entity)
 	if not combinator.is_hud_combinator(entity) then return end
 	if entity.type == "entity-ghost" then
-		return table.deepcopy(entity.tags[const.COMBINATOR_SETTINGS_TAG])
+		local tags = entity.tags
+		return tags and table.deepcopy(tags[const.COMBINATOR_SETTINGS_TAG])
 	end
 
 	local data = combinator.get_hud_combinator(entity.unit_number)
@@ -51,7 +52,7 @@ function combinator.apply_settings(entity, settings)
 	end
 
 	if entity.type == "entity-ghost" then
-		local tags = entity.tags
+		local tags = entity.tags or {}
 		tags[const.COMBINATOR_SETTINGS_TAG] = {
 			name = settings.name,
 			filters = filters,
