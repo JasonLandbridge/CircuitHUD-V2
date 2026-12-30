@@ -34,6 +34,36 @@ function combinator.get_settings(entity)
 	}
 end
 
+local signal_prototypes = {
+	item = "item",
+	fluid = "fluid",
+	virtual = "virtual_signal",
+	entity = "entity",
+	recipe = "recipe",
+	["space-location"] = "space_location",
+	["asteroid-chunk"] = "asteroid_chunk",
+	quality = "quality",
+}
+
+local function valid_filter(signal)
+	if type(signal) ~= "table" or type(signal.name) ~= "string" then return false end
+	local category = signal.type == nil and "item" or signal_prototypes[signal.type]
+	if not category or not prototypes[category][signal.name] then return false end
+	return signal.quality == nil or (type(signal.quality) == "string" and prototypes.quality[signal.quality] ~= nil)
+end
+
+local function copy_valid_filters(source)
+	-- Blueprint tags turn numeric table keys into strings. Restore the GUI's 50 slots.
+	local filters = {}
+	for index = 1, 50 do
+		local signal = source[index] or source[tostring(index)]
+		if valid_filter(signal) then
+			filters[index] = table.deepcopy(signal)
+		end
+	end
+	return filters
+end
+
 function combinator.apply_settings(entity, settings)
 	if not combinator.is_hud_combinator(entity) or type(settings) ~= "table" then return false end
 	if (settings.name ~= nil and type(settings.name) ~= "string")
@@ -42,15 +72,7 @@ function combinator.apply_settings(entity, settings)
 		or type(settings.priority) ~= "number"
 		or not (settings.priority >= -100 and settings.priority <= 100) then return false end
 
-	-- Blueprint tags turn numeric table keys into strings. Restore the GUI's 50 slots.
-	local filters = {}
-	for index = 1, 50 do
-		local signal = settings.filters[index] or settings.filters[tostring(index)]
-		if type(signal) == "table" then
-			filters[index] = table.deepcopy(signal)
-		end
-	end
-
+	local filters = copy_valid_filters(settings.filters)
 	if entity.type == "entity-ghost" then
 		local tags = entity.tags or {}
 		tags[const.COMBINATOR_SETTINGS_TAG] = {
@@ -235,6 +257,8 @@ function combinator.check_combinator_registrations()
 		if (not meta_entity.entity) or (not meta_entity.entity.valid) then
 			remove_hud_combinator_ref(key)
 		else
+			-- A mod change can remove signals or qualities used by an existing HUD.
+			meta_entity.filters = copy_valid_filters(meta_entity.filters or {})
 			meta_entity.destruction_registration = script.register_on_object_destroyed(meta_entity.entity)
 		end
 	end
