@@ -13,20 +13,6 @@ local event_handler = require("events.event-handler")
 local gui_handlers = {}
 local gui_hud = {}
 
--- Checks if the signal is allowed to be shown based on the filters set for this HUD Combinator
--- @returns if signal is allowed to be shown
-local function filter_signal(signals, signal)
-	if table_size(signals) == 0 then
-		return true
-	end
-	for _, value in pairs(signals) do
-		if value.name == signal.signal.name and value.quality == signal.signal.quality then
-			return true
-		end
-	end
-	return false
-end
-
 local function sort_hud_combinators(hud_combinators, player_index)
 	local sort_mode = player_settings.get_hud_sort_setting(player_index)
 
@@ -131,7 +117,7 @@ local function find_child(name, children)
 	return nil
 end
 
-local function render_networks(networks, parent_gui, max_columns, should_filter, signals_filter)
+local function render_networks(networks, parent_gui, max_columns, filters)
 	local network_colors = {"green", "red"}
 	local network_styles = {"green_circuit_network_content_slot", "red_circuit_network_content_slot"}
 
@@ -187,13 +173,13 @@ local function render_networks(networks, parent_gui, max_columns, should_filter,
 				local signal_name = signal.signal.name
 
 				-- Check if any signal is meant to hide everything
-				if hide_signal_detected or signal_name == const.HIDE_SIGNAL_NAME then
+				if hide_signal_detected or (signal_type == "virtual" and signal_name == const.HIDE_SIGNAL_NAME) then
 					hide_signal_detected = true
 					break
 				end
 
 				-- Check if this signal should be shown based on filtering
-				if common.short_if(should_filter, filter_signal(signals_filter, signal), true) then
+				if not filters or filters[hud_groups.signal_key(signal.signal)] then
 					local type = const.SIGNAL_TYPE_MAP[signal_type] or signal_type
 
                     local prototype_name = signal_id_type[signal_type] and signal_id_type[signal_type] or signal_type
@@ -240,12 +226,11 @@ local function render_networks(networks, parent_gui, max_columns, should_filter,
 end
 
 -- The configuration preview and unmerged HUD keep reading one combinator at a time.
-function gui_hud.render_signals(hud_combinator, parent_gui, max_columns, signals_filter)
+function gui_hud.render_signals(hud_combinator, parent_gui, max_columns, filters)
     if not (parent_gui and parent_gui.valid and hud_combinator.entity and hud_combinator.entity.valid) then return end
     local green = hud_combinator.entity.get_circuit_network(defines.wire_connector_id.circuit_green)
     local red = hud_combinator.entity.get_circuit_network(defines.wire_connector_id.circuit_red)
-    return render_networks({green, red}, parent_gui, max_columns,
-        combinator.get_hud_combinator_filter_state(hud_combinator.unit_number), signals_filter)
+    return render_networks({green, red}, parent_gui, max_columns, filters)
 end
 
 -- Takes the data from HUD Combinator and display it in the HUD
@@ -339,18 +324,17 @@ function gui_hud.render_combinator(scroll_pane_frame, player_index, unit_number)
 		local combinator_content = combinator_refs.combinator_content
 		-- Check if this HUD Combinator has any signals coming in to show in the HUD.
 		local max_columns = player_settings.get_hud_columns_setting(scroll_pane_frame.player_index)
-		local signals_filter = combinator.get_hud_combinator_filters(unit_number)
-		local should_filter = combinator.get_hud_combinator_filter_state(unit_number)
-
-		if should_filter and table_size(signals_filter) == 0 then
-			combinator_content.add {type = "label", style = "hud_combinator_label", caption = { "chv2_hud_gui.no_signals_selected" } }
-			return
-		end
-
-		local result = gui_hud.render_signals(hud_combinator, combinator_content, max_columns, signals_filter)
+		local filters = hud_groups.filter_set(hud_combinator)
+		local result = gui_hud.render_signals(hud_combinator, combinator_content, max_columns, filters)
 
 		if result.hide_signal_detected then
 			refs[flow_id].destroy()
+			return
+		end
+
+		if filters and not next(filters) then
+			combinator_content.clear()
+			combinator_content.add {type = "label", style = "hud_combinator_label", caption = { "chv2_hud_gui.no_signals_selected" } }
 			return
 		end
 
@@ -436,7 +420,7 @@ function gui_hud.render_group(parent, player_index, group, network_cache)
         if result.signal_count == 0 then
             content.add{type = "label", style = "hud_combinator_label", caption = {"chv2_hud_gui.group_no_signal"}}
         else
-            render_networks(result.networks, content, player_settings.get_hud_columns_setting(player_index), false, {})
+            render_networks(result.networks, content, player_settings.get_hud_columns_setting(player_index))
         end
     end
 

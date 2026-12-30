@@ -18,8 +18,16 @@ function groups.build(sorted_combinators)
     return result
 end
 
-local function signal_key(signal)
+function groups.signal_key(signal)
     return (signal.type or 'item') .. '/' .. signal.name .. '/' .. (signal.quality or 'normal')
+end
+
+-- A disabled filter accepts everything. An enabled, empty filter accepts nothing.
+function groups.filter_set(member)
+    if not member.should_filter then return end
+    local filters = {}
+    for _, signal in pairs(member.filters) do filters[groups.signal_key(signal)] = true end
+    return filters
 end
 
 local function read_network(entity, connector, cache)
@@ -58,11 +66,7 @@ function groups.collect(members, is_visible, cache)
             if (green and green.hidden) or (red and red.hidden) then
                 result.hidden_members = result.hidden_members + 1
             else
-                local filters
-                if member.should_filter then
-                    filters = {}
-                    for _, signal in pairs(member.filters) do filters[signal_key(signal)] = true end
-                end
+                local filters = groups.filter_set(member)
                 local networks = {green, red}
                 for color = 1, 2 do
                     local network = networks[color]
@@ -70,7 +74,7 @@ function groups.collect(members, is_visible, cache)
                         local accepted = seen[network]
                         if not accepted then accepted = {}; seen[network] = accepted end
                         for _, signal in ipairs(network.signals) do
-                            local key = signal_key(signal.signal)
+                            local key = groups.signal_key(signal.signal)
                             if not accepted[key] and (not filters or filters[key]) then
                                 accepted[key] = true
                                 local total = totals[color][key]

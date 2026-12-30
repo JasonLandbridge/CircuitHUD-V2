@@ -51,7 +51,7 @@ function gui_combinator.update_signals(player_index, unit_number)
 	if not (preview and preview.valid) then return end
 
 	-- Render the preview signals
-	gui_hud.render_signals(hud_combinator, preview, 10, {})
+	gui_hud.render_signals(hud_combinator, preview, 10)
 end
 
 function gui_combinator.create(player_index, unit_number)
