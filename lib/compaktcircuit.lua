@@ -2,8 +2,10 @@ local const = require('lib.constants')
 local compaktcircuit = {}
 
 function compaktcircuit.is_enabled(active_mods)
-    return (active_mods.compaktcircuit or active_mods['compaktcircuit-factorio21']) ~= nil
-        and settings.startup[const.COMPAKT_SUPPORT_SETTING].value
+    local version = active_mods.compaktcircuit
+        or active_mods['compaktcircuit-factorio21']
+        or active_mods['compakt-circuits-redux']
+    return version ~= nil and settings.startup[const.COMPAKT_SUPPORT_SETTING].value
 end
 
 -- Compakt uses this surface name for every processor variant, including nested circuits.
