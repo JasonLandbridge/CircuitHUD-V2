@@ -59,11 +59,10 @@ default_gui["hud_combinator_label"] = {
 	top_margin = 0,
 	left_padding = 4,
 	right_padding = 4,
-	minimal_width = 200,
 	minimal_height = 24,
 	maximal_width = 350,
 	maximal_height = 24,
-	want_ellipsis = true
+	horizontally_squashable = "on"
 }
 
 default_gui["hud_combinator_warning"] = {

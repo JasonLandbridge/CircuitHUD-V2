@@ -97,6 +97,7 @@ function gui_combinator.create(player_index, unit_number)
                                     -- add the title label
                                     type = 'label',
                                     style = 'frame_title',
+                                    style_mods = { horizontally_squashable = true },
                                     name = const.HUD_NAMES.combinator_title_label,
                                     caption = hud_combinator.name,
                                     ignored_by_interaction = true
@@ -105,6 +106,7 @@ function gui_combinator.create(player_index, unit_number)
                                     -- add a pusher (so the close button becomes right-aligned)
                                     type = 'empty-widget',
                                     style = 'flib_titlebar_drag_handle',
+                                    style_mods = { minimal_width = 24 },
                                     ignored_by_interaction = true
                                 },
                                 {

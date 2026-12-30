@@ -11,6 +11,7 @@ Version: 3.1.1
     - Match filters by signal type, name and quality in both individual and merged HUDs. The hide signal now also works with an empty filter.
     - Keep unconfirmed names separate when several players edit the same HUD combinator.
     - Keep HUD buttons responsive at fast refresh rates by updating signals in place. Skip periodic HUD updates for disconnected players.
+    - Shorten long HUD titles and combinator names with "..." so the buttons and drag handles stay accessible.
 ---------------------------------------------------------------------------------------------------
 Version: 3.1.0
 Date: 2026-10-12

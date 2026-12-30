@@ -456,6 +456,7 @@ function gui_hud.create(player_index)
 				{
 					type = "label",
 					style = "frame_title",
+					style_mods = { horizontally_squashable = true },
 					name = const.HUD_NAMES.hud_title_label,
 					caption = player_settings.get_hud_title_setting(player_index)
 				},
@@ -513,7 +514,9 @@ function gui_hud.create(player_index)
 
 		-- Set frame to be draggable
 		if player_data.get_is_hud_draggable(player_index) then
-			header_refs[const.HUD_NAMES.hud_header_spacer].drag_target = root_frame
+			local handle = header_refs[const.HUD_NAMES.hud_header_spacer]
+			handle.style.minimal_width = 24
+			handle.drag_target = root_frame
 		end
 
 		player_data.set_hud_element_ref(player_index, const.HUD_NAMES.hud_title_label, header_refs[const.HUD_NAMES.hud_title_label])
