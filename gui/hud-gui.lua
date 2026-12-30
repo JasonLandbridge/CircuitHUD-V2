@@ -107,16 +107,6 @@ local function sort_hud_combinators(hud_combinators, player_index)
 	return combinator_array
 end
 
----@param name string
----@param children LuaGuiElement[]
----@return table<string, LuaGuiElement>?
-local function find_child(name, children)
-	for _, child in pairs(children) do
-		if name == child.name then return { [name] = child } end
-	end
-	return nil
-end
-
 local function render_networks(networks, parent_gui, max_columns, filters)
 	local network_colors = {"green", "red"}
 	local network_styles = {"green_circuit_network_content_slot", "red_circuit_network_content_slot"}
@@ -144,78 +134,56 @@ local function render_networks(networks, parent_gui, max_columns, filters)
 	local hide_signal_detected = false
 	local signal_total_count = 0
 	local signal_count = 0
-	-- Display the item signals coming from the red and green circuit if any
-	for i = 1, 2, 1 do
-		-- Check if this color table already exists
-		local table_name = "hud_combinator_" .. network_colors[i] .. "_table"
-		local table = find_child(table_name, parent_gui.children) or flib_gui.add(
-			parent_gui,
-			{
-				{
-					type = "table",
-					name = table_name,
-					column_count = max_columns,
-					style_mods = {
-						top_margin = 4
-					}
-				}
-			}
-		)
+	for i = 1, 2 do
+		local name = "hud_combinator_" .. network_colors[i] .. "_table"
+		local grid = parent_gui[name]
+		if grid and grid.column_count ~= max_columns then
+			grid.destroy()
+			grid = nil
+		end
+		if not grid then
+			grid = parent_gui.add{type = "table", name = name, column_count = max_columns}
+			grid.style.top_margin = 4
+		end
 
-		for _, c in pairs(table[table_name].children) do c.destroy() end
-
-		-- Check if there are signals
-		if networks[i] and networks[i].signals then
-			-- Add to total signal count
-			signal_total_count = signal_total_count + table_size(networks[i].signals)
-			for j, signal in pairs(networks[i].signals) do
-				local signal_type = signal.signal.type or 'item'
-				local signal_name = signal.signal.name
-
-				-- Check if any signal is meant to hide everything
-				if hide_signal_detected or (signal_type == "virtual" and signal_name == const.HIDE_SIGNAL_NAME) then
+		local buttons = grid.children
+		local count = 0
+		local signals = networks[i] and networks[i].signals
+		if signals then
+			signal_total_count = signal_total_count + table_size(signals)
+			for _, signal in pairs(signals) do
+				local id = signal.signal
+				local signal_type = id.type or "item"
+				if signal_type == "virtual" and id.name == const.HIDE_SIGNAL_NAME then
 					hide_signal_detected = true
 					break
 				end
-
-				-- Check if this signal should be shown based on filtering
-				if not filters or filters[hud_groups.signal_key(signal.signal)] then
-					local type = const.SIGNAL_TYPE_MAP[signal_type] or signal_type
-
-                    local prototype_name = signal_id_type[signal_type] and signal_id_type[signal_type] or signal_type
-
-					---@type LuaGuiElement.add_param
-					local button = {
-						type = "sprite-button",
-						sprite = type .. "/" .. signal_name,
-						number = signal.count,
-						style = network_styles[i],
-						tooltip = prototypes[prototype_name][signal_name].localised_name,
-						quality = signal.signal.quality,
-					}
-
-					local gui_quality
-					if signalid_to_elemid[signal_type] then
-						button.elem_tooltip = {
-						   type = signalid_to_elemid[signal_type],
-						   name = signal_name,
-						   quality = signal.signal.quality,
-						}
+				if not filters or filters[hud_groups.signal_key(id)] then
+					count = count + 1
+					local sprite = (const.SIGNAL_TYPE_MAP[signal_type] or signal_type) .. "/" .. id.name
+					local button = buttons[count]
+					-- Reuse the slot and its tooltip when only the count changes.
+					if button and button.sprite == sprite
+						and (button.quality and button.quality.name or "normal") == (id.quality or "normal") then
+						if button.number ~= signal.count then button.number = signal.count end
 					else
-						button.elem_tooltip = {
-							type = 'signal',
-							signal_type = signal_type,
-							name = signal_name,
+						if button then button.destroy() end
+						local prototype = signal_id_type[signal_type] or signal_type
+						local elem_type = signalid_to_elemid[signal_type]
+						grid.add{
+							type = "sprite-button", index = count, style = network_styles[i],
+							sprite = sprite, number = signal.count, quality = id.quality,
+							tooltip = prototypes[prototype][id.name].localised_name,
+							elem_tooltip = elem_type and {type = elem_type, name = id.name, quality = id.quality}
+								or {type = "signal", signal_type = signal_type, name = id.name},
 						}
 					end
-
-					local gui_button = table[table_name].add(button)
-					if gui_quality then gui_button.add(gui_quality) end
-
-					signal_count = signal_count + 1
 				end
 			end
 		end
+		for j = count + 1, #buttons do buttons[j].destroy() end
+		grid.visible = count > 0
+		signal_count = signal_count + count
 	end
 
 	return {
@@ -233,129 +201,33 @@ function gui_hud.render_signals(hud_combinator, parent_gui, max_columns, filters
     return render_networks({green, red}, parent_gui, max_columns, filters)
 end
 
--- Takes the data from HUD Combinator and display it in the HUD
--- @param scroll_pane_frame The Root frame
--- @param hud_combinator The HUD Combinator to process
-function gui_hud.render_combinator(scroll_pane_frame, player_index, unit_number)
-	if not scroll_pane_frame or not unit_number then
-		return
-	end
-
-	-- Check flow container for the HUD Combinator category if it doesnt exist
-	local hud_combinator = combinator.get_hud_combinator(unit_number)
-	local visible = player_data.get_hud_combinator_visibilty(player_index, unit_number)
-	local flow_id = "hud_combinator_flow_" .. tostring(unit_number)
-	local refs =
-		flib_gui.add(
-		scroll_pane_frame,
-		{
-			{
-				type = "flow",
-				direction = "vertical",
-				name = flow_id,
-				style = "combinator_flow_style",
-				children = {
-					{
-						type = "flow",
-						direction = "horizontal",
-						style = "flib_titlebar_flow",
-						children = {
-							{
-								type = "label",
-								style = "hud_combinator_label",
-								caption = combinator.get_hud_combinator_name(unit_number),
-								name = "hud_combinator_title_" .. tostring(unit_number)
-							},
-							{type = "empty-widget", style = "flib_horizontal_pusher", ignored_by_interaction = true},
-							{
-								type = "button",
-								tooltip = {"chv2_button_tooltips.go_to_combinator"},
-								style = const.BUTTON_STYLES.go_to_button,
-								handler = {
-									[defines.events.on_gui_click] = gui_handlers[const.GUI_ACTIONS.go_to_combinator],
-                                },
-                                tags = {
-										unit_number = unit_number,
-								}
-							},
-							{
-								type = "button",
-								tooltip = {"chv2_button_tooltips.open_combinator"},
-								style = const.BUTTON_STYLES.edit_button,
-								handler = {
-									[defines.events.on_gui_click] = gui_handlers[const.GUI_ACTIONS.open_combinator],
-                                },
-                                tags = {
-										unit_number = unit_number,
-								}
-							},
-							{
-								type = "button",
-								tooltip = common.short_if(visible, {"chv2_button_tooltips.hide_combinator"}, {"chv2_button_tooltips.show_combinator"}),
-								style = common.short_if(visible, const.BUTTON_STYLES.hide_button, const.BUTTON_STYLES.show_button),
-								handler = {
-									[defines.events.on_gui_click] = gui_handlers[common.short_if(visible, const.GUI_ACTIONS.hide_combinator, const.GUI_ACTIONS.show_combinator)],
-                                },
-                                tags = {
-										unit_number = unit_number,
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	)
-
-	if visible then
-		local combinator_refs =
-			flib_gui.add(
-			refs[flow_id],
-			{
-				{
-					type = "flow",
-					direction = "vertical",
-					style = "packed_vertical_flow",
-                    name = 'combinator_content',
-				}
-			}
-		)
-
-		local combinator_content = combinator_refs.combinator_content
-		-- Check if this HUD Combinator has any signals coming in to show in the HUD.
-		local max_columns = player_settings.get_hud_columns_setting(scroll_pane_frame.player_index)
-		local filters = hud_groups.filter_set(hud_combinator)
-		local result = gui_hud.render_signals(hud_combinator, combinator_content, max_columns, filters)
-
-		if result.hide_signal_detected then
-			refs[flow_id].destroy()
-			return
-		end
-
-		if filters and not next(filters) then
-			combinator_content.clear()
-			combinator_content.add {type = "label", style = "hud_combinator_label", caption = { "chv2_hud_gui.no_signals_selected" } }
-			return
-		end
-
-		-- No signals were shown due to too strict filtering circuit
-		if result.signal_count == 0 and result.signal_total_count > 0 then
-			combinator_content.clear()
-			combinator_content.add {type = "label", style = "hud_combinator_label", caption = { "chv2_hud_gui.no_signals_passed_filter" } }
-			return
-		end
-
-		-- No signals were shown due to now signals on the connected circuit
-		if result.signal_count == 0 and result.signal_total_count == 0 then
-			combinator_content.clear()
-			combinator_content.add {type = "label", style = "hud_combinator_label", caption = { "chv2_hud_gui.no_signal" } }
-			return
-		end
-	end
+-- Keep controls alive across signal refreshes. Move existing rows into display
+-- order, then remove any left over from a previous search or visibility change.
+local function arrange_rows(parent, rows)
+    local children = parent.children
+    for index, row in ipairs(rows) do
+        if children[index] ~= row then
+            local from = row.get_index_in_parent()
+            parent.swap_children(index, from)
+            children[index], children[from] = children[from], children[index]
+        end
+    end
+    for i = #rows + 1, #children do children[i].destroy() end
 end
 
-local function add_member_controls(parent, player_index, member)
-    local visible = player_data.get_hud_combinator_visibilty(player_index, member.unit_number)
+local function show_message(content, message)
+    local label = content.no_signals
+    if message then
+        if not label then
+            label = content.add{type = "label", name = "no_signals", style = "hud_combinator_label"}
+        end
+        label.caption = {message}
+    elseif label then
+        label.destroy()
+    end
+end
+
+local function add_member_controls(parent, visible, member)
     flib_gui.add(parent, {
         {type = "empty-widget", style = "flib_horizontal_pusher", ignored_by_interaction = true},
         {
@@ -379,19 +251,65 @@ local function add_member_controls(parent, player_index, member)
     })
 end
 
-function gui_hud.render_group(parent, player_index, group, network_cache)
-    local state = player_data.get_hud_group_state(player_index, group.name)
-    local result
-    if state.visible then
-        result = hud_groups.collect(group.members, function(unit_number)
-            return player_data.get_hud_combinator_visibilty(player_index, unit_number)
-        end, network_cache)
-        if result.hidden_members == #group.members then return end
+-- Both standalone rows and expanded group members have per-player hide/show controls.
+local function member_row(parent, player_index, member, expanded)
+    local unit = member.unit_number
+    local visible = player_data.get_hud_combinator_visibilty(player_index, unit)
+    local name = (expanded and "member_" or "hud_combinator_flow_") .. unit
+    local row = parent[name]
+    if row and row.tags.visible ~= visible then
+        row.destroy()
+        row = nil
     end
+    if not row then
+        row = parent.add{
+            type = "flow", name = name, direction = expanded and "horizontal" or "vertical",
+            style = expanded and "horizontal_flow" or "combinator_flow_style", tags = {visible = visible},
+        }
+        local header = expanded and row or row.add{
+            type = "flow", name = "header", direction = "horizontal", style = "flib_titlebar_flow",
+        }
+        header.add{type = "label", style = "hud_combinator_label", name = "hud_combinator_title_" .. unit}
+        add_member_controls(header, visible, member)
+        if not expanded and visible then
+            row.add{type = "flow", direction = "vertical", style = "packed_vertical_flow", name = "combinator_content"}
+        end
+    end
+    local header = expanded and row or row.header
+    local title = header["hud_combinator_title_" .. unit]
+    if expanded then
+        local entity = member.entity
+        title.caption = {"chv2_hud_gui.group_member", unit, entity.surface.name,
+            math.floor(entity.position.x), math.floor(entity.position.y)}
+    elseif title.caption ~= member.name then
+        title.caption = member.name
+    end
+    return row
+end
 
+function gui_hud.render_combinator(parent, player_index, member)
+    local row = member_row(parent, player_index, member, false)
+    local content = row.combinator_content
+    if not content then return row end
+
+    local filters = hud_groups.filter_set(member)
+    local result = gui_hud.render_signals(member, content, player_settings.get_hud_columns_setting(player_index), filters)
+    if result.hide_signal_detected then return end
+
+    local message
+    if filters and not next(filters) then
+        message = "chv2_hud_gui.no_signals_selected"
+    elseif result.signal_count == 0 then
+        message = result.signal_total_count > 0 and "chv2_hud_gui.no_signals_passed_filter" or "chv2_hud_gui.no_signal"
+    end
+    show_message(content, message)
+    return row
+end
+
+local function create_group_row(parent, name, group, state)
     local root = parent.add{
-        type = "flow", direction = "vertical", style = "combinator_flow_style",
-        name = "hud_group_" .. group.members[1].unit_number,
+        type = "flow", direction = "vertical", style = "combinator_flow_style", name = name,
+        tags = {group = group.name, size = #group.members, expanded = state.expanded, visible = state.visible},
     }
     local header = root.add{type = "flow", direction = "horizontal", style = "flib_titlebar_flow"}
     flib_gui.add(header, {
@@ -415,31 +333,49 @@ function gui_hud.render_group(parent, player_index, group, network_cache)
         },
     })
 
-    if result then
-        local content = root.add{type = "flow", direction = "vertical", style = "packed_vertical_flow", name = "group_content"}
-        if result.signal_count == 0 then
-            content.add{type = "label", style = "hud_combinator_label", caption = {"chv2_hud_gui.group_no_signal"}}
-        else
-            render_networks(result.networks, content, player_settings.get_hud_columns_setting(player_index))
-        end
+    if state.visible then
+        root.add{type = "flow", direction = "vertical", style = "packed_vertical_flow", name = "group_content"}
+    end
+    if state.expanded then
+        root.add{type = "flow", direction = "vertical", name = "group_members"}
+    end
+    return root
+end
+
+function gui_hud.render_group(parent, player_index, group, network_cache)
+    local state = player_data.get_hud_group_state(player_index, group.name)
+    local result
+    if state.visible then
+        result = hud_groups.collect(group.members, function(unit_number)
+            return player_data.get_hud_combinator_visibilty(player_index, unit_number)
+        end, network_cache)
+        if result.hidden_members == #group.members then return end
     end
 
-    -- Build member controls only while expanded; merging large groups should reduce GUI work.
-    if state.expanded then
-        local list = root.add{type = "flow", direction = "vertical", name = "group_members"}
-        for _, member in ipairs(group.members) do
-            if member.entity.valid then
-                local entity = member.entity
-                local row = list.add{type = "flow", direction = "horizontal", name = "member_" .. member.unit_number}
-                row.add{
-                    type = "label", style = "hud_combinator_label",
-                    caption = {"chv2_hud_gui.group_member", member.unit_number, entity.surface.name,
-                        math.floor(entity.position.x), math.floor(entity.position.y)},
-                }
-                add_member_controls(row, player_index, member)
-            end
+    local name = "hud_group_" .. group.members[1].unit_number
+    local root = parent[name]
+    if root then
+        local tags = root.tags
+        if tags.group ~= group.name or tags.size ~= #group.members
+            or tags.expanded ~= state.expanded or tags.visible ~= state.visible then
+            root.destroy()
+            root = nil
         end
     end
+    root = root or create_group_row(parent, name, group, state)
+    if result then
+        local content = root.group_content
+        render_networks(result.networks, content, player_settings.get_hud_columns_setting(player_index))
+        show_message(content, result.signal_count == 0 and "chv2_hud_gui.group_no_signal")
+    end
+    if state.expanded then
+        local rows = {}
+        for i, member in ipairs(group.members) do
+            rows[i] = member_row(root.group_members, player_index, member, true)
+        end
+        arrange_rows(root.group_members, rows)
+    end
+    return root
 end
 
 -- Build the HUD with the signals
@@ -684,9 +620,6 @@ function gui_hud.update(player_index)
 	end
 
 	if not player_data.get_hud_collapsed(player_index) then
-		-- Clear the frame which has the signals displayed to start the update
-		scroll_pane_frame.clear()
-
 		-- Apply search query if there is any
 		local text = stdlib_string.trim(player_data.get_hud_search_text(player_index)):lower()
 		local hud_combinators = {}
@@ -701,38 +634,29 @@ function gui_hud.update(player_index)
 		end
 
 		-- Sort HUD Combinator
-		local hud_combinators_unit_numbers = sort_hud_combinators(hud_combinators, player_index)
+		local sorted_combinators = sort_hud_combinators(hud_combinators, player_index)
 
-		-- Check if there were no search results.
-		if text ~= "" and table_size(hud_combinators_unit_numbers) == 0 then
-			flib_gui.add(
-				scroll_pane_frame,
-				{
-					{
-						type = "label",
-						style = "hud_combinator_warning",
-						caption = { "chv2_hud_gui.no_results" },
-					}
-				}
-			)
+		local rows = {}
+		if text ~= "" and #sorted_combinators == 0 then
+			rows[1] = scroll_pane_frame.no_results or scroll_pane_frame.add{
+				type = "label", name = "no_results", style = "hud_combinator_warning",
+				caption = {"chv2_hud_gui.no_results"},
+			}
+		elseif player_settings.get_merge_same_name_setting(player_index) then
+			local network_cache = {}
+			for _, group in ipairs(hud_groups.build(sorted_combinators)) do
+				if #group.members == 1 then
+					rows[#rows + 1] = gui_hud.render_combinator(scroll_pane_frame, player_index, group.members[1])
+				else
+					rows[#rows + 1] = gui_hud.render_group(scroll_pane_frame, player_index, group, network_cache)
+				end
+			end
 		else
-            if player_settings.get_merge_same_name_setting(player_index) then
-                local network_cache = {}
-                for _, group in ipairs(hud_groups.build(hud_combinators_unit_numbers)) do
-                    if #group.members == 1 then
-                        gui_hud.render_combinator(scroll_pane_frame, player_index, group.members[1].unit_number)
-                    else
-                        gui_hud.render_group(scroll_pane_frame, player_index, group, network_cache)
-                    end
-                end
-            else
-                for _, hud_combinator in ipairs(hud_combinators_unit_numbers) do
-                    if hud_combinator.entity.valid then
-                        gui_hud.render_combinator(scroll_pane_frame, player_index, hud_combinator.unit_number)
-                    end
-                end
-            end
+			for _, member in ipairs(sorted_combinators) do
+				rows[#rows + 1] = gui_hud.render_combinator(scroll_pane_frame, player_index, member)
+			end
 		end
+		arrange_rows(scroll_pane_frame, rows)
 	end
 
 	-- Calculate hud size

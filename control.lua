@@ -40,20 +40,20 @@ end
 --#region Event Registrations
 local function register_events()
 
+	local function refresh_player(player_index)
+		-- A script can transfer the first or last visible combinator to another force.
+		gui_hud.should_hud_root_exist(player_index)
+		local window = gui_combinator.get_combinator_gui(player_index)
+		if window and window.tags.unit_number then
+			gui_combinator.update_signals(player_index, window.tags.unit_number)
+		end
+	end
+
 	--#region On Nth Tick
 	Event.on_nth_tick(1, function(event)
-		-- go through each player and update their HUD based on the HUD Refresh rate
-		for _, player in pairs(game.players) do
+		for _, player in pairs(game.connected_players) do
 			if event.tick % player_settings.get_hud_refresh_rate_setting(player.index) == 0 then
-				-- A script can transfer the first or last visible combinator to another force.
-				gui_hud.should_hud_root_exist(player.index)
-				local combinator_gui = gui_combinator.get_combinator_gui(player.index)
-				if combinator_gui then
-					local unit_number = combinator_gui.tags['unit_number']
-					if unit_number then
-						gui_combinator.update_signals(player.index, unit_number)
-					end
-				end
+				refresh_player(player.index)
 			end
 		end
 	end)
@@ -66,6 +66,10 @@ local function register_events()
 		player_data.add_player_global(event.player_index)
 		gui_hud.create(event.player_index)
 		common.debug_log(event.player_index, 'Circuit HUD created for player ' .. player.name)
+	end)
+
+	Event.register(defines.events.on_player_joined_game, function(event)
+		refresh_player(event.player_index)
 	end)
 
 	--#endregion
