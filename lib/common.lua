@@ -1,4 +1,5 @@
 local player_settings = require("globals.player-settings")
+local combinator = require("globals.combinator")
 local stdlib_Is = require("stdlib/utils/is")
 
 local common = {}
@@ -64,6 +65,12 @@ function common.gui_wrapper(event, handler)
         group_name = element.tags['group_name'],
         index = element.tags['index'],
     }
+
+    -- A combinator can change forces while its controls are still on screen.
+    if params.unit_number then
+        local entity = combinator.get_hud_combinator_entity(params.unit_number)
+        if not combinator.is_visible_to_player(entity, common.get_player(params.player_index)) then return false end
+    end
 
     if event.define_name == 'on_gui_click' and event.element.type == 'checkbox' and event.element.state ~= nil then
         -- Checkbox

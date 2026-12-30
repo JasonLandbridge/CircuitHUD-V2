@@ -43,7 +43,7 @@ end
 
 function gui_combinator.update_signals(player_index, unit_number)
 	local hud_combinator = combinator.get_hud_combinator(unit_number)
-	if not (hud_combinator and hud_combinator.entity.valid) then
+	if not hud_combinator or not combinator.is_visible_to_player(hud_combinator.entity, common.get_player(player_index)) then
 		gui_combinator.destroy_all(player_index)
 		return
 	end

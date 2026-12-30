@@ -125,9 +125,9 @@ function combinator.register_combinator(entity, tags)
 	combinator.add_hud_combinator_ref(entity)
 	if tags then combinator.apply_settings(entity, tags[const.COMBINATOR_SETTINGS_TAG]) end
 
-	for k, player in pairs(game.players) do
-		-- Uncollapse the HUD when a new combinator is registered
-		if player_settings.get_uncollapse_hud_on_register_combinator_setting(player.index) then
+	for _, player in pairs(game.players) do
+		if combinator.is_visible_to_player(entity, player)
+			and player_settings.get_uncollapse_hud_on_register_combinator_setting(player.index) then
 			event_handler.gui_hud_collapse_switch(player.index, false)
 		end
 	end
@@ -190,13 +190,12 @@ function combinator.get_hud_combinator_priority(unit_number)
 end
 
 function combinator.is_visible_to_player(entity, player)
-	return entity and entity.valid
+	return entity and entity.valid and player and entity.force == player.force
 		and (not compaktcircuit_enabled or compaktcircuit.is_visible(entity, player))
 end
 
 function combinator.get_hud_combinators(player_index)
-	if not compaktcircuit_enabled then return storage.hud_combinators end
-	local player = player_index and game.get_player(player_index)
+	local player = game.get_player(player_index)
 	local result = {}
 	for unit_number, data in pairs(storage.hud_combinators) do
 		if combinator.is_visible_to_player(data.entity, player) then
@@ -207,7 +206,11 @@ function combinator.get_hud_combinators(player_index)
 end
 
 function combinator.has_hud_combinators(player_index)
-	return table_size(combinator.get_hud_combinators(player_index)) > 0
+	local player = game.get_player(player_index)
+	for _, data in pairs(storage.hud_combinators) do
+		if combinator.is_visible_to_player(data.entity, player) then return true end
+	end
+	return false
 end
 
 --#endregion

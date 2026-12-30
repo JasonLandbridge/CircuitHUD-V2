@@ -45,7 +45,8 @@ local function register_events()
 		-- go through each player and update their HUD based on the HUD Refresh rate
 		for _, player in pairs(game.players) do
 			if event.tick % player_settings.get_hud_refresh_rate_setting(player.index) == 0 then
-				gui_hud.update(player.index)
+				-- A script can transfer the first or last visible combinator to another force.
+				gui_hud.should_hud_root_exist(player.index)
 				local combinator_gui = gui_combinator.get_combinator_gui(player.index)
 				if combinator_gui then
 					local unit_number = combinator_gui.tags['unit_number']
@@ -73,6 +74,13 @@ local function register_events()
 	Event.register(defines.events.on_player_removed, function(event)
 		player_data.remove_player_global(event.player_index)
 	end)
+
+	Event.register(defines.events.on_player_changed_force, function(event)
+		gui_combinator.destroy_all(event.player_index)
+		gui_hud.should_hud_root_exist(event.player_index)
+	end)
+
+	Event.register(defines.events.on_forces_merged, gui_hud.check_all_player_hud_visibility)
 
 	--#endregion
 	--#region On Runtime Mod Setting Changed

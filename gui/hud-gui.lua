@@ -699,7 +699,7 @@ function gui_hud.update(player_index)
 		common.debug_log(player_index, "Can't update HUD because the scroll_pane_frame does not exist for player with index: " .. player_index)
 	end
 
-	if combinator.has_hud_combinators(player_index) and not player_data.get_hud_collapsed(player_index) then
+	if not player_data.get_hud_collapsed(player_index) then
 		-- Clear the frame which has the signals displayed to start the update
 		scroll_pane_frame.clear()
 
