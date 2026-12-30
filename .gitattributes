@@ -4,3 +4,7 @@
 .gitattributes export-ignore
 .gitignore export-ignore
 .github export-ignore
+.vscode export-ignore
+.agents export-ignore
+.tests export-ignore
+AGENTS.md export-ignore

@@ -12,6 +12,7 @@ Version: 3.1.1
     - Keep unconfirmed names separate when several players edit the same HUD combinator.
     - Keep HUD buttons responsive at fast refresh rates by updating signals in place. Skip periodic HUD updates for disconnected players.
     - Shorten long HUD titles and combinator names with "..." so the buttons and drag handles stay accessible.
+    - Exclude Git metadata, editor settings and source artwork from the release ZIP.
 ---------------------------------------------------------------------------------------------------
 Version: 3.1.0
 Date: 2026-10-12
