@@ -704,11 +704,11 @@ function gui_hud.update(player_index)
 		scroll_pane_frame.clear()
 
 		-- Apply search query if there is any
-		local text = stdlib_string.trim(player_data.get_hud_search_text(player_index))
+		local text = stdlib_string.trim(player_data.get_hud_search_text(player_index)):lower()
 		local hud_combinators = {}
 		if text ~= "" then
 			for key, hud_combinator in pairs(combinator.get_hud_combinators(player_index)) do
-				if stdlib_string.contains(hud_combinator.name:lower(), text:lower()) then
+				if hud_combinator.name:lower():find(text, 1, true) then
 					hud_combinators[key] = hud_combinator
 				end
 			end
