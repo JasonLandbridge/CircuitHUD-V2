@@ -165,7 +165,6 @@ function gui_combinator.create(player_index, unit_number)
                                             style = 'stretchable_textfield',
                                             text = combinator.get_hud_combinator_name(unit_number),
                                             handler = {
-                                                [defines.events.on_gui_text_changed] = gui_handlers[const.GUI_ACTIONS.name_change],
                                                 [defines.events.on_gui_confirmed] = gui_handlers[const.GUI_ACTIONS.name_change_confirm],
                                             },
                                             tags = {
@@ -344,10 +343,6 @@ function gui_combinator.create(player_index, unit_number)
     refs.hud_preview.entity = hud_combinator.entity
 
 
-    -- prime the combinator name, otherwise pressing the "ack" button without typing anything will erase
-    -- the combinator name
-    combinator.set_hud_combinator_temp_name(unit_number, combinator.get_hud_combinator_name(unit_number))
-
     -- We need to overwrite the "to be opened GUI" with our own GUI
     player.opened = root_frame
     player.opened.force_auto_center()
@@ -357,21 +352,11 @@ function gui_combinator.create(player_index, unit_number)
     player_data.set_hud_element_ref(player_index, const.HUD_NAMES.combinator_priority_value, refs[const.HUD_NAMES.combinator_priority_value])
     player_data.set_hud_element_ref(player_index, const.HUD_NAMES.combinator_signal_preview, refs[const.HUD_NAMES.combinator_signal_preview])
 
-    player_data.set_hud_element_ref(player_index, const.HUD_NAMES.combinator_name_textfield, refs[const.HUD_NAMES.combinator_name_textfield])
+    player_data.set_hud_element_ref(player_index, const.HUD_NAMES.combinator_name_textfield, refs.name_field)
     player_data.set_hud_element_ref(player_index, const.HUD_NAMES.combinator_root_frame, root_frame)
 
     -- all the refs need to be set correctly before calling this to render the preview signals
     gui_combinator.update_signals(player_index, unit_number)
-end
-
-function gui_combinator.update(player_index, unit_number)
-    local tmp_name = combinator.get_hud_combinator_temp_name(unit_number)
-    if tmp_name ~= '' then
-        local combinator_name_textfield_ref = player_data.get_hud_ref(player_index, const.HUD_NAMES.combinator_name_textfield)
-        if combinator_name_textfield_ref then
-            combinator_name_textfield_ref.text = tmp_name
-        end
-    end
 end
 
 function gui_combinator.get_combinator_gui(player_index)
@@ -422,7 +407,6 @@ end
 function gui_combinator.reset(player_index, unit_number)
     gui_combinator.destroy_all(player_index)
     gui_combinator.create(player_index, unit_number)
-    gui_combinator.update(player_index, unit_number)
 end
 
 function gui_combinator.reset_all_players()
@@ -440,25 +424,20 @@ gui_handlers[const.GUI_ACTIONS.filter_signal_update] = function(params) -- eleme
 end
 
 gui_handlers[const.GUI_ACTIONS.close] = function(params) -- close button
-    combinator.set_hud_combinator_temp_name(params.unit_number, '')
     local combinator_gui_ref = gui_combinator.get_combinator_gui(params.player_index)
     if combinator_gui_ref then
         combinator_gui_ref.destroy()
     end
 end
 
-gui_handlers[const.GUI_ACTIONS.name_change] = function(params) -- text field
-    combinator.set_hud_combinator_temp_name(params.unit_number, params.value)
-end
-
 gui_handlers[const.GUI_ACTIONS.name_change_confirm] = function(params) -- button
-    -- Set the confirmed name from the temp name
-    local tmp_name = combinator.get_hud_combinator_temp_name(params.unit_number)
-    combinator.set_hud_combinator_name(params.unit_number, tmp_name)
+    local field = player_data.get_hud_ref(params.player_index, const.HUD_NAMES.combinator_name_textfield)
+    if not field or not field.valid or field.tags.unit_number ~= params.unit_number then return end
+    combinator.set_hud_combinator_name(params.unit_number, field.text)
 
     local title_ref = player_data.get_hud_ref(params.player_index, const.HUD_NAMES.combinator_title_label)
-    if title_ref then
-        title_ref.caption = tmp_name
+    if title_ref and title_ref.valid then
+        title_ref.caption = field.text
     end
 
     -- Reset HUD all players on update

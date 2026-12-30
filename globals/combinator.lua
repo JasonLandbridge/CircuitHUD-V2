@@ -90,7 +90,6 @@ function combinator.apply_settings(entity, settings)
 		local data = combinator.get_hud_combinator(entity.unit_number)
 		if not data then return false end
 		data.name = settings.name or default_combinator_name(entity.unit_number)
-		data.temp_name = data.name
 		data.filters = filters
 		data.should_filter = settings.should_filter
 		data.priority = settings.priority
@@ -107,7 +106,6 @@ function combinator.add_hud_combinator_ref(hud_combinator)
 		-- if revive, entity already exists...
 	storage.hud_combinators[hud_combinator.unit_number] = storage.hud_combinators[hud_combinator.unit_number] or {
 		name = default_combinator_name(hud_combinator.unit_number),
-		temp_name = "",
 		filters = {},
 		should_filter = false,
 		unit_number = hud_combinator.unit_number,
@@ -158,14 +156,6 @@ function combinator.get_hud_combinator_name(unit_number)
 	local hud_combinator = combinator.get_hud_combinator(unit_number)
 	if hud_combinator then
 		return hud_combinator["name"]
-	end
-	return nil
-end
-
-function combinator.get_hud_combinator_temp_name(unit_number)
-	local hud_combinator = combinator.get_hud_combinator(unit_number)
-	if hud_combinator then
-		return hud_combinator["temp_name"]
 	end
 	return nil
 end
@@ -225,13 +215,6 @@ function combinator.set_hud_combinator_name(unit_number, name)
 	local hud_combinator = combinator.get_hud_combinator(unit_number)
 	if hud_combinator then
 		hud_combinator["name"] = name
-	end
-end
-
-function combinator.set_hud_combinator_temp_name(unit_number, name)
-	local hud_combinator = combinator.get_hud_combinator(unit_number)
-	if hud_combinator then
-		hud_combinator["temp_name"] = name
 	end
 end
 

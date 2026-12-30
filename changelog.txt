@@ -9,6 +9,7 @@ Version: 3.1.1
     - Fix players being able to see signals from other forces' HUD combinators and change their settings.
     - Preserve the name, priority and filter settings when rebuilding a destroyed HUD combinator from its ghost.
     - Match filters by signal type, name and quality in both individual and merged HUDs. The hide signal now also works with an empty filter.
+    - Keep unconfirmed names separate when several players edit the same HUD combinator.
 ---------------------------------------------------------------------------------------------------
 Version: 3.1.0
 Date: 2026-10-12
