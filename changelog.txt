@@ -1,5 +1,6 @@
 ---------------------------------------------------------------------------------------------------
-Version: 3.1.1
+Version: 3.2.0
+Date: 2026-12-29
   Features:
     - Support Compact Circuits (Redux) with the existing experimental startup setting. Update Circuit HUD before switching to Redux to preserve packed HUD combinators and their settings.
   Bugfixes:
